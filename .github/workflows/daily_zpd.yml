@@ -1,0 +1,42 @@
+name: 每日自动更新认知拓展专栏
+
+on:
+  schedule:
+    # 每天 00:00 UTC = 东京时间 09:00（北京时间 08:00）
+    # 如需改成北京时间 09:00，请将下面改为 '0 1 * * *'
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取仓库代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 生成今日新文章并写入 articles.json
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+          TZ_OFFSET_HOURS: '9'
+        run: python3 scripts/generate_daily.py
+
+      - name: 自动提交更新
+        run: |
+          git config user.name "ZPD Daily Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add articles.json
+          if git diff --staged --quiet; then
+            echo "今日无新增内容，跳过提交。"
+          else
+            git commit -m "chore: 自动更新每日认知拓展文章 $(date +'%Y-%m-%d')"
+            git push
+          fi
